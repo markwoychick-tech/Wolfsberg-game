@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wolfsberg KYC AML CTF Jeopardy</title>
+<style>
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; background:#06145f; color:white; }
+  .wrap { max-width:1200px; margin:0 auto; padding:20px; }
+  h1 { text-align:center; color:#ffd84d; font-size:42px; margin:12px 0; }
+  .subtitle { text-align:center; color:#dbeafe; margin-bottom:18px; }
+  .setup, .scoreboard, .status { text-align:center; margin:12px 0; }
+  button { font-family:Arial, Helvetica, sans-serif; font-size:16px; font-weight:bold; border:0; border-radius:8px; padding:10px 14px; margin:5px; cursor:pointer; background:#ffd84d; color:#111; }
+  button:hover { filter:brightness(1.1); }
+  button.secondary { background:#e0e7ff; }
+  button.good { background:#bbf7d0; }
+  button.bad { background:#fecaca; }
+  .status { color:#bfdbfe; font-size:14px; min-height:20px; }
+  .scorecard { display:inline-block; vertical-align:top; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); border-radius:12px; padding:12px; margin:6px; min-width:180px; }
+  .scorecard input { width:110px; padding:7px; border-radius:6px; border:0; }
+  .score { color:#ffd84d; font-size:28px; font-weight:bold; margin-top:8px; }
+  #board { display:grid; grid-template-columns: repeat(5, 1fr); gap:8px; margin-top:20px; }
+  .category { background:#1027a8; border:2px solid black; min-height:70px; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-weight:bold; text-transform:uppercase; }
+  .clue { background:#071b7a; border:2px solid black; color:#ffd84d; min-height:86px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:34px; font-weight:bold; }
+  .clue.used { background:#020617; color:#020617; cursor:default; }
+  #modal { display:none; position:fixed; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,.82); z-index:99; }
+  .modalBox { background:#1027a8; border:4px solid #ffd84d; border-radius:16px; width:86%; max-width:900px; margin:6vh auto; padding:24px; text-align:center; }
+  #meta { color:#ffd84d; font-weight:bold; }
+  #question { font-size:28px; line-height:1.3; margin:18px 0; font-weight:bold; }
+  #answer { display:none; background:rgba(255,255,255,.14); border-radius:10px; padding:15px; margin:14px 0; font-size:20px; line-height:1.4; }
+  .instructions { background:rgba(255,255,255,.1); border-radius:12px; padding:14px; margin-top:20px; line-height:1.45; color:#e5e7eb; }
+  @media (max-width:760px){ .wrap{padding:10px;} h1{font-size:30px;} #board{grid-template-columns:repeat(5, 110px); overflow-x:auto;} .category,.clue{min-width:110px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Wolfsberg Risk Challenge</h1>
+  <div class="subtitle">A Jeopardy-like onboarding game for KYC, AML, CTF, due diligence, and financial crime compliance.</div>
+
+  <div class="setup">
+    <button id="oneBtn" type="button">Single Player</button>
+    <button id="twoBtn" type="button">2 Teams</button>
+    <button id="threeBtn" type="button">3 Teams</button>
+    <button id="fourBtn" type="button">4 Teams</button>
+    <button id="resetBoardBtn" type="button" class="secondary">Reset Board</button>
+    <button id="resetScoresBtn" type="button" class="secondary">Reset Scores</button>
+  </div>
+
+  <div id="status" class="status">Loading game...</div>
+  <div id="scoreboard" class="scoreboard"></div>
+  <div id="board"></div>
+
+  <div class="instructions">
+    <strong>How to use:</strong> Choose Single Player or a team mode. Pick a clue. After discussion, show the answer, then award or deduct points. This file is self-contained and should run locally in Safari, Chrome, Edge, or Firefox.
+  </div>
+</div>
+
+<div id="modal">
+  <div class="modalBox">
+    <div id="meta"></div>
+    <div id="question"></div>
+    <button id="showAnswerBtn" type="button">Show Answer</button>
+    <div id="answer"></div>
+    <div id="awardButtons"></div>
+    <button id="markUsedBtn" type="button" class="secondary">Mark Used / Close</button>
+    <button id="closeBtn" type="button" class="secondary">Close Without Marking Used</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var data = [
+    {cat:'Wolfsberg Basics', clues:[
+      [100,'The Wolfsberg Group is an association of global banks focused on guidance for managing this broad category of risk.','Financial crime risk, including AML, CTF, sanctions, corruption, and related controls.'],
+      [200,'KYC stands for this.','Know Your Customer.'],
+      [300,'CDD stands for this core onboarding activity.','Customer Due Diligence.'],
+      [400,'EDD is used when customer or relationship risk is higher. What does EDD stand for?','Enhanced Due Diligence.'],
+      [500,'Why should onboarding teams avoid treating Wolfsberg guidance as a checklist only?','It supports a risk-based approach. Teams still need judgment, documentation, escalation, and alignment with internal policy.']
+    ]},
+    {cat:'KYC Onboarding', clues:[
+      [100,'This is the process of identifying and verifying who the customer is before or during onboarding.','Customer identification and verification.'],
+      [200,'This person or entity ultimately owns or controls a legal entity customer.','The beneficial owner or ultimate beneficial owner.'],
+      [300,'This phrase describes understanding why the customer needs the account or relationship.','Purpose and intended nature of the relationship.'],
+      [400,'Name two pieces of information that may shape a customer financial crime risk rating.','Examples include ownership, products and services, geographies, customer base, transaction types, sanctions exposure, regulatory history, and quality of AML controls.'],
+      [500,'Why does onboarding continue after account opening?','Customer risk can change. Ongoing monitoring, periodic reviews, event-driven reviews, and updated due diligence keep the risk assessment current.']
+    ]},
+    {cat:'AML / CTF Controls', clues:[
+      [100,'AML stands for this.','Anti-Money Laundering.'],
+      [200,'CTF, sometimes written CFT, stands for this.','Counter-Terrorist Financing or Combating the Financing of Terrorism.'],
+      [300,'This control checks customers, counterparties, and transactions against restricted-party or jurisdiction lists.','Sanctions screening.'],
+      [400,'This ongoing control looks for unusual or suspicious activity after onboarding.','Transaction monitoring.'],
+      [500,'What is the likely next step when suspicious activity cannot be reasonably explained?','Escalate under internal policy, investigate, document the rationale, and file any required suspicious activity or suspicious transaction report.']
+    ]},
+    {cat:'Questionnaires', clues:[
+      [100,'CBDDQ stands for this Wolfsberg questionnaire.','Correspondent Banking Due Diligence Questionnaire.'],
+      [200,'FCCQ stands for this Wolfsberg questionnaire.','Financial Crime Compliance Questionnaire.'],
+      [300,'The CBDDQ is especially associated with due diligence for this type of banking relationship.','Correspondent banking relationships.'],
+      [400,'Why should an onboarding analyst pay attention to unanswered, inconsistent, or vague questionnaire responses?','They may indicate control gaps, misunderstanding, higher risk, or the need for clarification before approval or renewal.'],
+      [500,'What is the difference between receiving a questionnaire and accepting the relationship risk?','Receiving a questionnaire means collecting information. Accepting risk means assessing it, resolving issues, documenting rationale, and approving at the proper level.']
+    ]},
+    {cat:'Risk Scenarios', clues:[
+      [100,'A customer says they operate only domestically, but payments often involve high-risk jurisdictions. What is this?','A red flag or inconsistency that should be reviewed and escalated if not reasonably explained.'],
+      [200,'A politically exposed person is commonly abbreviated this way.','PEP.'],
+      [300,'A shell company with unclear ownership and complex cross-border payments may require this level of review.','Enhanced Due Diligence and possible escalation.'],
+      [400,'A respondent says it has AML policies but cannot show governance, training, monitoring, or escalation. What is the concern?','Whether the AML program is actually implemented and effective, rather than only documented.'],
+      [500,'A correspondent banking client processes nested activity for other banks that were not disclosed. What is the onboarding concern?','Nested or downstream correspondent activity can obscure who is using the relationship and may increase AML/CTF, sanctions, and transparency risk.']
+    ]}
+  ];
+
+  var teams = [{name:'Player 1', score:0}];
+  var mode = 1;
+  var used = {};
+  var current = null;
+
+  function el(id){ return document.getElementById(id); }
+  function txt(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function setStatus(s){ el('status').innerHTML = txt(s); }
+
+  function startGame(n){
+    mode = n;
+    teams = [];
+    for(var i=0;i<n;i++){
+      teams.push({name: n === 1 ? 'Player 1' : 'Team ' + (i+1), score:0});
+    }
+    used = {};
+    current = null;
+    closeModal();
+    renderScoreboard();
+    renderBoard();
+    setStatus(n === 1 ? 'Single Player Mode is active.' : n + ' Team Mode is active.');
+  }
+
+  function renderScoreboard(){
+    var box = el('scoreboard');
+    box.innerHTML = '';
+    for(var i=0;i<teams.length;i++){
+      makeScoreCard(i, box);
+    }
+  }
+
+  function makeScoreCard(i, box){
+    var card = document.createElement('div');
+    card.className = 'scorecard';
+
+    var name = document.createElement('input');
+    name.value = teams[i].name;
+    name.onchange = function(){ teams[i].name = name.value || (mode === 1 ? 'Player 1' : 'Team ' + (i+1)); renderScoreboard(); };
+
+    var minus = document.createElement('button');
+    minus.type = 'button';
+    minus.className = 'secondary';
+    minus.innerHTML = '-100';
+    minus.onclick = function(){ teams[i].score -= 100; renderScoreboard(); };
+
+    var plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'secondary';
+    plus.innerHTML = '+100';
+    plus.onclick = function(){ teams[i].score += 100; renderScoreboard(); };
+
+    var score = document.createElement('div');
+    score.className = 'score';
+    score.innerHTML = '$' + teams[i].score;
+
+    card.appendChild(name);
+    card.appendChild(document.createElement('br'));
+    card.appendChild(minus);
+    card.appendChild(plus);
+    card.appendChild(score);
+    box.appendChild(card);
+  }
+
+  function renderBoard(){
+    var board = el('board');
+    board.innerHTML = '';
+    for(var c=0;c<data.length;c++){
+      var h = document.createElement('div');
+      h.className = 'category';
+      h.innerHTML = txt(data[c].cat);
+      board.appendChild(h);
+    }
+    for(var r=0;r<5;r++){
+      for(var col=0;col<data.length;col++){
+        makeClueButton(col, r, board);
+      }
+    }
+  }
+
+  function makeClueButton(c, r, board){
+    var clue = data[c].clues[r];
+    var key = c + '-' + r;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = used[key] ? 'clue used' : 'clue';
+    b.innerHTML = used[key] ? '&nbsp;' : '$' + clue[0];
+    if(!used[key]){
+      b.onclick = function(){ openClue(c, r); };
+    }
+    board.appendChild(b);
+  }
+
+  function openClue(c, r){
+    var clue = data[c].clues[r];
+    current = {c:c, r:r, value:clue[0]};
+    el('meta').innerHTML = txt(data[c].cat + ' • $' + clue[0]);
+    el('question').innerHTML = txt(clue[1]);
+    el('answer').innerHTML = txt(clue[2]);
+    el('answer').style.display = 'none';
+    renderAwardButtons(clue[0]);
+    el('modal').style.display = 'block';
+  }
+
+  function renderAwardButtons(value){
+    var box = el('awardButtons');
+    box.innerHTML = '';
+    if(mode === 1){
+      addAwardButton(box, 'Correct +$' + value, 'good', 0, value);
+      addAwardButton(box, 'Incorrect -$' + value, 'bad', 0, -value);
+    } else {
+      for(var i=0;i<teams.length;i++){
+        addAwardButton(box, teams[i].name + ' +$' + value, 'good', i, value);
+        addAwardButton(box, teams[i].name + ' -$' + value, 'bad', i, -value);
+      }
+    }
+  }
+
+  function addAwardButton(box, label, className, index, points){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = className;
+    b.innerHTML = txt(label);
+    b.onclick = function(){ award(index, points); };
+    box.appendChild(b);
+  }
+
+  function award(index, points){
+    teams[index].score += points;
+    markUsed();
+    closeModal();
+    renderScoreboard();
+    renderBoard();
+  }
+
+  function markUsed(){
+    if(current){ used[current.c + '-' + current.r] = true; }
+  }
+
+  function closeModal(){
+    var m = el('modal');
+    if(m){ m.style.display = 'none'; }
+    current = null;
+  }
+
+  function bind(){
+    el('oneBtn').onclick = function(){ startGame(1); };
+    el('twoBtn').onclick = function(){ startGame(2); };
+    el('threeBtn').onclick = function(){ startGame(3); };
+    el('fourBtn').onclick = function(){ startGame(4); };
+    el('resetBoardBtn').onclick = function(){ used = {}; closeModal(); renderBoard(); setStatus('Board reset.'); };
+    el('resetScoresBtn').onclick = function(){ for(var i=0;i<teams.length;i++){ teams[i].score = 0; } renderScoreboard(); setStatus('Scores reset.'); };
+    el('showAnswerBtn').onclick = function(){ el('answer').style.display = 'block'; };
+    el('markUsedBtn').onclick = function(){ markUsed(); closeModal(); renderBoard(); };
+    el('closeBtn').onclick = function(){ closeModal(); };
+    document.onkeydown = function(e){ e = e || window.event; if(e.keyCode === 27){ closeModal(); } };
+    startGame(1);
+  }
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', bind, false);
+  } else {
+    bind();
+  }
+})();
+</script>
+</body>
+</html>
